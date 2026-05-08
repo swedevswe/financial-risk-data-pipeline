@@ -1,0 +1,17 @@
+# Risk.net Editorial Data Engine
+# One command: docker compose up --build
+# Dashboard: http://localhost:8000
+# API Docs:  http://localhost:8000/docs
+
+services:
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    env_file: .env
+    volumes:
+      - app_data:/app/data
+    restart: unless-stopped
+
+volumes:
+  app_data:

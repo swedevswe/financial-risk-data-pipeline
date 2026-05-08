@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Risk.net Editorial Data Engine</title>
+    <meta name="description" content="Automated financial data and sentiment dashboard for editorial teams.">
+
+    <!-- Vue.js 3 + Axios via CDN -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+    <script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --bg: #0c0c14;
+            --surface: #14141f;
+            --surface-2: #1a1a2e;
+            --border: rgba(255,255,255,0.06);
+            --border-hover: rgba(255,255,255,0.12);
+            --text: #e4e4e7;
+            --text-muted: #71717a;
+            --text-dim: #52525b;
+            --accent: #38bdf8;
+            --green: #34d399;
+            --red: #fb7185;
+            --amber: #fbbf24;
+        }
+
+        * { margin:0; padding:0; box-sizing:border-box; }
+
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            z-index: -1;
+            background: radial-gradient(ellipse 60% 40% at 50% -10%, rgba(56,189,248,0.05), transparent);
+        }
+
+        /* Header */
+        .header {
+            border-bottom: 1px solid var(--border);
+            padding: 1rem 2rem;
+            backdrop-filter: blur(16px);
+            background: rgba(12,12,20,0.8);
+            position: sticky;
+            top: 0;
+            z-index: 50;
+        }
+        .header-inner {
+            max-width: 1280px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+        .logo-mark {
+            width: 36px; height: 36px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, var(--accent), #6366f1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 14px;
+            color: white;
+        }
+        .logo h1 { font-size: 1.1rem; font-weight: 700; letter-spacing: -0.02em; }
+        .logo p { font-size: 0.65rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.1em; }
+
+        .header-actions { display: flex; gap: 0.5rem; }
+        .header-actions a {
+            padding: 0.4rem 0.8rem;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            text-decoration: none;
+            transition: all 0.2s;
+        }
+        .header-actions a:hover {
+            border-color: var(--border-hover);
+            color: var(--text);
+        }
+
+        /* Main */
+        .main { max-width: 1280px; margin: 0 auto; padding: 1.5rem 2rem 3rem; }
+
+        /* Ticker tabs */
+        .ticker-tabs { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1.5rem; }
+        .ticker-btn {
+            padding: 0.5rem 1rem;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            background: transparent;
+            color: var(--text-muted);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.8rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .ticker-btn:hover { border-color: var(--border-hover); color: var(--text); }
+        .ticker-btn.active {
+            border-color: rgba(56,189,248,0.3);
+            background: rgba(56,189,248,0.08);
+            color: var(--accent);
+        }
+
+        /* Action bar */
+        .action-bar { display: flex; gap: 0.75rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
+        .btn {
+            padding: 0.5rem 1rem;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            color: var(--text-muted);
+            font-size: 0.75rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .btn:hover { border-color: var(--accent); color: var(--accent); }
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent), #6366f1);
+            color: white;
+            border-color: transparent;
+        }
+        .btn-primary:hover { opacity: 0.9; }
+        .btn:disabled { opacity: 0.4; cursor: wait; }
+
+        /* Grid */
+        .grid { display: grid; gap: 1.25rem; grid-template-columns: 1fr 1fr; }
+        @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+
+        /* Card */
+        .card {
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            background: var(--surface);
+            padding: 1.25rem;
+            backdrop-filter: blur(8px);
+        }
+        .card h3 {
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            margin-bottom: 1rem;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+        }
+
+        .card-full { grid-column: 1 / -1; }
+
+        /* Table */
+        table { width: 100%; border-collapse: collapse; }
+        th {
+            text-align: left;
+            font-size: 0.65rem;
+            font-weight: 600;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            padding: 0.5rem 0.75rem;
+            border-bottom: 1px solid var(--border);
+        }
+        td {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.75rem;
+            padding: 0.5rem 0.75rem;
+            border-bottom: 1px solid rgba(255,255,255,0.03);
+            color: var(--text-muted);
+        }
+        tr:hover td { background: rgba(255,255,255,0.02); }
+
+        .positive { color: var(--green); }
+        .negative { color: var(--red); }
+        .neutral { color: var(--text-dim); }
+
+        /* KPI Cards */
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px,1fr)); gap: 0.75rem; margin-bottom: 1.5rem; }
+        .kpi {
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            background: rgba(255,255,255,0.02);
+            padding: 0.8rem 1rem;
+        }
+        .kpi-label { font-size: 0.6rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.1em; }
+        .kpi-value { font-size: 1.3rem; font-weight: 700; margin-top: 0.25rem; letter-spacing: -0.02em; }
+
+        /* Status */
+        .status { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.7rem; }
+        .status-dot { width: 6px; height: 6px; border-radius: 50%; }
+        .status-dot.ok { background: var(--green); box-shadow: 0 0 6px var(--green); }
+        .status-dot.loading { background: var(--amber); animation: pulse 1s infinite; }
+        @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.4; } }
+
+        /* Loading */
+        .loader { text-align: center; padding: 2rem; color: var(--text-dim); font-size: 0.8rem; }
+
+        /* Footer */
+        .footer {
+            border-top: 1px solid var(--border);
+            padding: 1.5rem 2rem;
+            text-align: center;
+            color: var(--text-dim);
+            font-size: 0.7rem;
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <!-- Header -->
+        <header class="header">
+            <div class="header-inner">
+                <div class="logo">
+                    <div class="logo-mark">RN</div>
+                    <div>
+                        <h1>Risk.net Editorial Data Engine</h1>
+                        <p>Automated Financial Data & Sentiment Pipeline</p>
+                    </div>
+                </div>
+                <div style="display:flex; align-items:center; gap:1rem;">
+                    <span class="status">
+                        <span class="status-dot" :class="loading ? 'loading' : 'ok'"></span>
+                        {{ loading ? 'Loading...' : 'Connected' }}
+                    </span>
+                    <div class="header-actions">
+                        <a href="/docs" target="_blank">API Docs ↗</a>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <main class="main">
+            <!-- Ticker tabs -->
+            <div class="ticker-tabs">
+                <button v-for="t in tickers" :key="t"
+                    class="ticker-btn" :class="{ active: ticker === t }"
+                    @click="selectTicker(t)" :disabled="loading">
+                    {{ t }}
+                </button>
+            </div>
+
+            <!-- KPIs -->
+            <div class="kpi-grid" v-if="marketData.length">
+                <div class="kpi">
+                    <div class="kpi-label">Latest Close</div>
+                    <div class="kpi-value">${{ latest.close?.toFixed(2) }}</div>
+                </div>
+                <div class="kpi">
+                    <div class="kpi-label">Daily Return</div>
+                    <div class="kpi-value" :class="returnClass">
+                        {{ latest.daily_return ? (latest.daily_return * 100).toFixed(3) + '%' : '—' }}
+                    </div>
+                </div>
+                <div class="kpi">
+                    <div class="kpi-label">RSI-14</div>
+                    <div class="kpi-value">{{ latest.rsi_14?.toFixed(1) ?? '—' }}</div>
+                </div>
+                <div class="kpi">
+                    <div class="kpi-label">20D Volatility</div>
+                    <div class="kpi-value">{{ latest.volatility_20d ? (latest.volatility_20d * 100).toFixed(2) + '%' : '—' }}</div>
+                </div>
+                <div class="kpi">
+                    <div class="kpi-label">Avg Sentiment</div>
+                    <div class="kpi-value" :class="sentimentClass">
+                        {{ avgSentiment }}
+                    </div>
+                </div>
+                <div class="kpi">
+                    <div class="kpi-label">Articles</div>
+                    <div class="kpi-value" style="color:var(--accent)">{{ totalArticles }}</div>
+                </div>
+            </div>
+
+            <!-- Action bar -->
+            <div class="action-bar">
+                <button class="btn btn-primary" @click="runPipeline" :disabled="pipelineRunning">
+                    {{ pipelineRunning ? '⟳ Running Pipeline...' : '▶ Run ETL Pipeline' }}
+                </button>
+                <button class="btn" @click="downloadCSV('market')">⬇ Market CSV</button>
+                <button class="btn" @click="downloadCSV('sentiment')">⬇ Sentiment CSV</button>
+            </div>
+
+            <!-- Data tables -->
+            <div class="grid">
+                <!-- Market Data -->
+                <div class="card">
+                    <h3>📊 Market Data — {{ ticker }}</h3>
+                    <div v-if="loading" class="loader">Loading market data...</div>
+                    <div v-else-if="!marketData.length" class="loader">No data — click "Run ETL Pipeline" to populate</div>
+                    <div v-else style="overflow-x:auto; max-height:420px; overflow-y:auto;">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Date</th><th>Close</th><th>Volume</th>
+                                    <th>Return</th><th>RSI</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr v-for="row in marketData" :key="row.date">
+                                    <td>{{ row.date }}</td>
+                                    <td>{{ row.close?.toFixed(2) }}</td>
+                                    <td>{{ formatVolume(row.volume) }}</td>
+                                    <td :class="row.daily_return > 0 ? 'positive' : row.daily_return < 0 ? 'negative' : ''">
+                                        {{ row.daily_return ? (row.daily_return * 100).toFixed(3) + '%' : '—' }}
+                                    </td>
+                                    <td>{{ row.rsi_14?.toFixed(1) ?? '—' }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Sentiment Data -->
+                <div class="card">
+                    <h3>📰 News Sentiment — {{ ticker }}</h3>
+                    <div v-if="loading" class="loader">Loading sentiment...</div>
+                    <div v-else-if="!headlines.length" class="loader">No headlines — click "Run ETL Pipeline"</div>
+                    <div v-else style="overflow-x:auto; max-height:420px; overflow-y:auto;">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Date</th><th>Headline</th><th>Score</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr v-for="row in headlines" :key="row.headline">
+                                    <td style="white-space:nowrap">{{ row.date }}</td>
+                                    <td style="max-width:320px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-family:Inter,sans-serif;">
+                                        {{ row.headline }}
+                                    </td>
+                                    <td :class="row.vader_compound > 0.05 ? 'positive' : row.vader_compound < -0.05 ? 'negative' : 'neutral'">
+                                        {{ row.vader_compound.toFixed(3) }}
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <footer class="footer">
+            Risk.net Editorial Data Engine v1.0.0 · Swetha Sebastian · MSc Computer Science, University of Bath (2026)
+        </footer>
+    </div>
+
+    <script>
+        const { createApp, ref, computed, onMounted } = Vue;
+
+        createApp({
+            setup() {
+                const API = window.location.origin;
+                const tickers = ref(['AAPL', 'MSFT', 'NVDA', 'GOOGL', 'META', 'AMZN']);
+                const ticker = ref('AAPL');
+                const loading = ref(false);
+                const pipelineRunning = ref(false);
+                const marketData = ref([]);
+                const headlines = ref([]);
+                const dailyAgg = ref([]);
+
+                const latest = computed(() => marketData.value[0] || {});
+
+                const returnClass = computed(() => {
+                    const r = latest.value.daily_return;
+                    if (!r) return '';
+                    return r > 0 ? 'positive' : r < 0 ? 'negative' : '';
+                });
+
+                const avgSentiment = computed(() => {
+                    if (!dailyAgg.value.length) return '—';
+                    const avg = dailyAgg.value.reduce((s, d) => s + d.avg_compound, 0) / dailyAgg.value.length;
+                    return avg.toFixed(3);
+                });
+
+                const sentimentClass = computed(() => {
+                    const v = parseFloat(avgSentiment.value);
+                    if (isNaN(v)) return '';
+                    return v > 0.05 ? 'positive' : v < -0.05 ? 'negative' : 'neutral';
+                });
+
+                const totalArticles = computed(() =>
+                    dailyAgg.value.reduce((s, d) => s + d.n_articles, 0)
+                );
+
+                async function fetchData() {
+                    loading.value = true;
+                    try {
+                        const [mkt, sent] = await Promise.all([
+                            axios.get(`${API}/api/market`, { params: { ticker: ticker.value, limit: 30 } }),
+                            axios.get(`${API}/api/sentiment`, { params: { ticker: ticker.value, limit: 100 } }),
+                        ]);
+                        marketData.value = mkt.data.data || [];
+                        headlines.value = sent.data.headlines || [];
+                        dailyAgg.value = sent.data.daily_aggregate || [];
+                    } catch (e) {
+                        console.error('Fetch error:', e);
+                    } finally {
+                        loading.value = false;
+                    }
+                }
+
+                function selectTicker(t) {
+                    ticker.value = t;
+                    fetchData();
+                }
+
+                async function runPipeline() {
+                    pipelineRunning.value = true;
+                    try {
+                        await axios.post(`${API}/api/pipeline/run`);
+                        await fetchData();
+                    } catch (e) {
+                        alert('Pipeline error: ' + (e.response?.data?.detail || e.message));
+                    } finally {
+                        pipelineRunning.value = false;
+                    }
+                }
+
+                function downloadCSV(type) {
+                    window.open(`${API}/api/download?ticker=${ticker.value}&data_type=${type}`, '_blank');
+                }
+
+                function formatVolume(v) {
+                    if (!v) return '—';
+                    if (v >= 1e9) return (v / 1e9).toFixed(1) + 'B';
+                    if (v >= 1e6) return (v / 1e6).toFixed(1) + 'M';
+                    if (v >= 1e3) return (v / 1e3).toFixed(1) + 'K';
+                    return v.toFixed(0);
+                }
+
+                onMounted(fetchData);
+
+                return {
+                    tickers, ticker, loading, pipelineRunning,
+                    marketData, headlines, dailyAgg,
+                    latest, returnClass, avgSentiment, sentimentClass, totalArticles,
+                    selectTicker, runPipeline, downloadCSV, formatVolume,
+                };
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>

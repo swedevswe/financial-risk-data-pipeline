@@ -1,0 +1,52 @@
+name: Daily ETL Pipeline
+
+on:
+  schedule:
+    # Run at 18:00 UTC every weekday (Mon-Fri)
+    - cron: '0 18 * * 1-5'
+  workflow_dispatch:  # Allow manual trigger
+
+jobs:
+  etl:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.10
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run ETL Pipeline
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_REGION: ${{ secrets.AWS_REGION }}
+          S3_BUCKET: ${{ secrets.S3_BUCKET }}
+        run: |
+          python -c "
+          import logging
+          logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s')
+          from src.extract import extract_market_data, extract_news_headlines, save_raw
+          from src.s3 import upload_to_s3
+          from src.transform_load import run_pipeline
+
+          # Extract
+          market = extract_market_data()
+          news = extract_news_headlines()
+
+          # Save raw + S3
+          paths = save_raw(market, news)
+          for p in paths.values():
+              upload_to_s3(p)
+
+          # Transform & Load
+          summary = run_pipeline(market, news)
+          print(f'Pipeline complete: {summary}')
+          "

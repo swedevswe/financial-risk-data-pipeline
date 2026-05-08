@@ -1,0 +1,25 @@
+# Risk.net Editorial Data Engine — Python 3.10+
+
+# === ETL Core ===
+numpy>=1.26,<2.3
+pandas>=2.2
+yfinance>=0.2.40
+feedparser>=6.0
+
+# === NLP (from dissertation) ===
+vaderSentiment>=3.3.2
+
+# === Database ===
+sqlalchemy>=2.0
+psycopg2-binary>=2.9        # PostgreSQL driver (Neon)
+
+# === API Server ===
+fastapi>=0.115
+uvicorn[standard]>=0.30
+
+# === AWS ===
+boto3>=1.34
+
+# === Dev / Test ===
+pytest>=8.3
+httpx>=0.27
